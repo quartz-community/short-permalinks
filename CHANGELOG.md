@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+### Minor Changes
+
+- 990fc62: Options renamed to the names other Quartz plugins use: `frontmatterKey` is now `property` (Obsidian's name for a frontmatter key), and `hashLength` is now `idLength` (the length of the IDs in short links). The old names still work.
+
 ## 1.1.0
 
 ### Minor Changes
