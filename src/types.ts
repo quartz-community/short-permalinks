@@ -13,20 +13,28 @@ export interface ShortPermalinksOptions {
   /** Folder the short links live in: `s` gives `/s/<id>`. Default `"s"`. */
   prefix: string;
   /** Length of a page's ID (lowercase letters and digits). Default `8`; `4` to `32`. */
-  hashLength: number;
+  idLength: number;
   /**
-   * Frontmatter key that turns a note's short link on (`true`) or off (`false`), or sets its ID,
+   * The property (frontmatter key) that turns a note's short link on (`true`) or off (`false`), or sets its ID,
    * e.g. to keep its short link after the note moved. Default `"shortlink"`; `""` (or `false`)
    * ignores the frontmatter.
    */
-  frontmatterKey: string | false;
+  property: string | false;
   /**
    * Only notes that ask for one get a short link: `shortlink: true` (or an ID) in their
    * frontmatter. Default `false`: every note gets one, unless its frontmatter says
    * `shortlink: false`. With `optIn`, any other value (not `true` or a valid ID) gives no short
-   * link. Needs a `frontmatterKey`.
+   * link. Needs a `property`.
    */
   optIn: boolean;
+}
+
+/** Names used by short-permalinks 1.0 and 1.1, still read. */
+export interface DeprecatedShortPermalinksOptions {
+  /** Now `idLength`. */
+  hashLength?: number;
+  /** Now `property`. */
+  frontmatterKey?: string | false;
 }
 
 declare module "vfile" {
