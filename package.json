@@ -110,12 +110,18 @@
     "defaultEnabled": true,
     "defaultOptions": {
       "prefix": "s",
-      "hashLength": 8,
-      "frontmatterKey": "shortlink",
       "optIn": false
     },
     "optionSchema": {
       "prefix": {
+        "type": "string"
+      },
+      "idLength": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 32
+      },
+      "property": {
         "type": "string"
       },
       "hashLength": {

@@ -53,7 +53,7 @@ describe("shortPermalinkId", () => {
 
   it("rejects lengths outside 4–32", () => {
     for (const length of [3, 33, 8.5, Number.NaN]) {
-      expect(() => shortPermalinkId("a.md", length)).toThrow(/hashLength/);
+      expect(() => shortPermalinkId("a.md", length)).toThrow(/idLength/);
     }
   });
 });
@@ -62,8 +62,8 @@ describe("options", () => {
   it("has defaults", () => {
     expect(resolveOptions()).toEqual({
       prefix: "s",
-      hashLength: 8,
-      frontmatterKey: "shortlink",
+      idLength: 8,
+      property: "shortlink",
       optIn: false,
     });
   });
@@ -77,19 +77,19 @@ describe("options", () => {
   });
 
   it('turns off IDs in frontmatter with "" or false', () => {
-    expect(resolveOptions({ frontmatterKey: "" }).frontmatterKey).toBe(false);
-    expect(resolveOptions({ frontmatterKey: false }).frontmatterKey).toBe(false);
-    expect(() => resolveOptions({ frontmatterKey: 3 as never })).toThrow(/frontmatterKey/);
+    expect(resolveOptions({ property: "" }).property).toBe(false);
+    expect(resolveOptions({ property: false }).property).toBe(false);
+    expect(() => resolveOptions({ property: 3 as never })).toThrow(/property/);
   });
 
-  it("needs a frontmatterKey for optIn", () => {
+  it("needs a property for optIn", () => {
     expect(resolveOptions({ optIn: true }).optIn).toBe(true);
-    expect(() => resolveOptions({ optIn: true, frontmatterKey: "" })).toThrow(/optIn/);
+    expect(() => resolveOptions({ optIn: true, property: "" })).toThrow(/optIn/);
     expect(() => resolveOptions({ optIn: "yes" as never })).toThrow(/optIn/);
   });
 
-  it("rejects an invalid hashLength", () => {
-    expect(() => resolveOptions({ hashLength: 2 })).toThrow(/hashLength/);
+  it("rejects an invalid idLength", () => {
+    expect(() => resolveOptions({ idLength: 2 })).toThrow(/idLength/);
   });
 });
 

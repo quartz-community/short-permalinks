@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
-import type { ShortPermalinksOptions } from "./types";
+import type { DeprecatedShortPermalinksOptions, ShortPermalinksOptions } from "./types";
 
 export const defaultOptions: ShortPermalinksOptions = {
   prefix: "s",
-  hashLength: 8,
-  frontmatterKey: "shortlink",
+  idLength: 8,
+  property: "shortlink",
   optIn: false,
 };
 
-export const MIN_HASH_LENGTH = 4;
-export const MAX_HASH_LENGTH = 32;
+export const MIN_ID_LENGTH = 4;
+export const MAX_ID_LENGTH = 32;
 
 /** IDs set in frontmatter: letters, digits, `-` and `_`, starting with a letter or digit. */
 const PINNED_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -22,8 +22,8 @@ const PINNED_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
  * Lowercase only: an ID reads the same aloud, survives being typed, and can't clash with
  * another one on a case-insensitive file system or host.
  */
-export function shortPermalinkId(sourcePath: string, length = defaultOptions.hashLength): string {
-  checkHashLength(length);
+export function shortPermalinkId(sourcePath: string, length = defaultOptions.idLength): string {
+  checkIdLength(length);
   const path = sourcePath.replace(/\\/g, "/").replace(/^\/+/, "").normalize("NFC");
   const digest = BigInt(`0x${createHash("sha256").update(path).digest("hex")}`);
   // the low-order digits: every one is (nearly) uniform, unlike the leading digits of the
@@ -31,10 +31,10 @@ export function shortPermalinkId(sourcePath: string, length = defaultOptions.has
   return (digest % 36n ** BigInt(length)).toString(36).padStart(length, "0");
 }
 
-function checkHashLength(length: number) {
-  if (!Number.isInteger(length) || length < MIN_HASH_LENGTH || length > MAX_HASH_LENGTH) {
+function checkIdLength(length: number) {
+  if (!Number.isInteger(length) || length < MIN_ID_LENGTH || length > MAX_ID_LENGTH) {
     throw new Error(
-      `short-permalinks: hashLength must be a whole number from ${MIN_HASH_LENGTH} to ${MAX_HASH_LENGTH}, not ${length}`,
+      `short-permalinks: idLength must be a whole number from ${MIN_ID_LENGTH} to ${MAX_ID_LENGTH}, not ${length}`,
     );
   }
 }
@@ -58,26 +58,31 @@ export function normalizePrefix(prefix: string): string {
 
 /** Options with defaults applied, checked. Throws on an invalid option. */
 export function resolveOptions(
-  userOptions: Partial<ShortPermalinksOptions> = {},
+  userOptions: Partial<ShortPermalinksOptions> & DeprecatedShortPermalinksOptions = {},
 ): ShortPermalinksOptions {
-  const options = { ...defaultOptions, ...userOptions };
-  checkHashLength(options.hashLength);
+  const { hashLength, frontmatterKey: oldProperty, ...current } = userOptions;
+  // the 1.0/1.1 names, unless the new one is set too
+  const renamed: Partial<ShortPermalinksOptions> = {};
+  if (hashLength !== undefined && current.idLength === undefined) renamed.idLength = hashLength;
+  if (oldProperty !== undefined && current.property === undefined) renamed.property = oldProperty;
+  const options = { ...defaultOptions, ...renamed, ...current };
+  checkIdLength(options.idLength);
   // "" (what the option schema allows) or false: frontmatter doesn't set IDs
-  const frontmatterKey = options.frontmatterKey === "" ? false : options.frontmatterKey;
-  if (frontmatterKey !== false && typeof frontmatterKey !== "string") {
+  const property = options.property === "" ? false : options.property;
+  if (property !== false && typeof property !== "string") {
     throw new Error(
-      'short-permalinks: frontmatterKey must be a frontmatter key, or "" to ignore IDs in frontmatter',
+      'short-permalinks: property must be a frontmatter key, or "" to ignore IDs in frontmatter',
     );
   }
   if (typeof options.optIn !== "boolean") {
     throw new Error("short-permalinks: optIn must be true or false");
   }
-  if (options.optIn && frontmatterKey === false) {
+  if (options.optIn && property === false) {
     throw new Error(
-      'short-permalinks: optIn needs a frontmatterKey: notes opt in with it (e.g. "shortlink: true"), so it can\'t be ""',
+      'short-permalinks: optIn needs a property: notes opt in with it (e.g. "shortlink: true"), so it can\'t be ""',
     );
   }
-  return { ...options, frontmatterKey, prefix: normalizePrefix(options.prefix) };
+  return { ...options, property, prefix: normalizePrefix(options.prefix) };
 }
 
 /**

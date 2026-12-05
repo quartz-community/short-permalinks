@@ -58,7 +58,7 @@ export const ShortPermalinksCheck: QuartzEmitterPlugin<Partial<ShortPermalinksOp
       if (sources.length > 1) {
         message =
           `/${slug} is the short link of ${sources.join(", ")}; only one redirect is kept. ` +
-          `Set another ID in the frontmatter of all but one, or raise hashLength.`;
+          `Set another ID in the frontmatter of all but one, or raise idLength.`;
       } else if (pages.has(slug as never)) {
         message = `/${slug} (the short link of ${sources[0]}) is the address of a page; the page stays and there's no short link.`;
       }

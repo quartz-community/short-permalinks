@@ -39,9 +39,9 @@ describe("assignShortPermalink", () => {
     expect(file.data.aliases).toHaveLength(1);
   });
 
-  it("uses the prefix and hashLength", () => {
+  it("uses the prefix and idLength", () => {
     const file = note("a.md");
-    assignShortPermalink(file, resolveOptions({ prefix: "/go/", hashLength: 5 }));
+    assignShortPermalink(file, resolveOptions({ prefix: "/go/", idLength: 5 }));
     expect(file.data.shortPermalink).toBe(`go/${shortPermalinkId("a.md", 5)}`);
   });
 
@@ -62,11 +62,21 @@ describe("assignShortPermalink", () => {
 
   it("reads another frontmatter key, or none", () => {
     const file = note("a.md", { frontmatter: { short: "mine", shortlink: "other" } });
-    assignShortPermalink(file, resolveOptions({ frontmatterKey: "short" }));
+    assignShortPermalink(file, resolveOptions({ property: "short" }));
     expect(file.data.shortPermalink).toBe("s/mine");
     const ignored = note("a.md", { frontmatter: { shortlink: "other" } });
-    assignShortPermalink(ignored, resolveOptions({ frontmatterKey: "" }));
+    assignShortPermalink(ignored, resolveOptions({ property: "" }));
     expect(ignored.data.shortPermalink).toBe(`s/${shortPermalinkId("a.md")}`);
+  });
+
+  it("still reads the 1.0/1.1 names hashLength and frontmatterKey", () => {
+    const file = note("a.md", { frontmatter: { short: true } });
+    assignShortPermalink(file, resolveOptions({ hashLength: 5, frontmatterKey: "short" }));
+    expect(file.data.shortPermalink).toBe(`s/${shortPermalinkId("a.md", 5)}`);
+    // the new names win when both are set
+    const both = resolveOptions({ hashLength: 5, idLength: 6, frontmatterKey: "a", property: "b" });
+    expect([both.idLength, both.property]).toEqual([6, "b"]);
+    expect(resolveOptions({ frontmatterKey: "" }).property).toBe(false);
   });
 
   it("leaves out a note whose frontmatter says false", () => {
@@ -106,7 +116,7 @@ describe("assignShortPermalink", () => {
 
   it("with optIn, reads another frontmatter key", () => {
     const file = note("a.md", { frontmatter: { short: true, shortlink: false } });
-    assignShortPermalink(file, resolveOptions({ optIn: true, frontmatterKey: "short" }));
+    assignShortPermalink(file, resolveOptions({ optIn: true, property: "short" }));
     expect(file.data.shortPermalink).toBe(`s/${shortPermalinkId("a.md")}`);
   });
 
@@ -128,7 +138,7 @@ describe("ShortPermalinks transformer", () => {
   });
 
   it("throws on an invalid option when the config loads", () => {
-    expect(() => ShortPermalinks({ hashLength: 100 })).toThrow(/hashLength/);
+    expect(() => ShortPermalinks({ idLength: 100 })).toThrow(/idLength/);
     expect(() => ShortPermalinks({ prefix: "../out" })).toThrow(/prefix/);
   });
 

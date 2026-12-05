@@ -22,7 +22,7 @@ plugins:
     enabled: true
     options:
       prefix: s
-      hashLength: 8
+      idLength: 8
     layout:
       position: beforeBody
       priority: 25
@@ -34,17 +34,19 @@ Set `baseUrl` in your configuration so the button copies the full address (`http
 
 ## Configuration
 
-| Option           | Type      | Default       | Description                                                                                                               |
-| ---------------- | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `prefix`         | `string`  | `"s"`         | Folder the short links are in: `s` gives `/s/<id>`, `go/to` gives `/go/to/<id>`.                                          |
-| `hashLength`     | `number`  | `8`           | Length of the generated IDs, from `4` to `32`. Changing it changes every generated ID, so pick it before you share links. |
-| `frontmatterKey` | `string`  | `"shortlink"` | Frontmatter key that turns a note's short link on or off, or sets its ID (see below). `""` ignores the frontmatter.       |
-| `optIn`          | `boolean` | `false`       | Only notes with `shortlink: true` (or an ID) in their frontmatter get a short link. Needs a `frontmatterKey`.             |
-| `showUrl`        | `boolean` | `false`       | Show the short link itself next to the copy button.                                                                       |
+| Option     | Type      | Default       | Description                                                                                                                        |
+| ---------- | --------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `prefix`   | `string`  | `"s"`         | Folder the short links are in: `s` gives `/s/<id>`, `go/to` gives `/go/to/<id>`.                                                   |
+| `idLength` | `number`  | `8`           | Length of the generated IDs, from `4` to `32`. Changing it changes every generated ID, so pick it before you share links.          |
+| `property` | `string`  | `"shortlink"` | The property (frontmatter key) that turns a note's short link on or off, or sets its ID (see below). `""` ignores the frontmatter. |
+| `optIn`    | `boolean` | `false`       | Only notes with `shortlink: true` (or an ID) in their frontmatter get a short link. Needs a `property`.                            |
+| `showUrl`  | `boolean` | `false`       | Show the short link itself next to the copy button.                                                                                |
+
+Before 1.2.0, `idLength` was called `hashLength` and `property` `frontmatterKey`. The old names still work.
 
 ## Which notes get one
 
-By default every note gets a short link. To leave one out, set its frontmatter key to `false`:
+By default every note gets a short link. To leave one out, set its `shortlink` property to `false`:
 
 ```yaml
 ---
@@ -78,7 +80,7 @@ An ID in the frontmatter also gives the note a short link with `optIn`. You can 
 
 ### Collisions
 
-Two notes can get the same ID, though it's unlikely: with 8 characters there are 2.8 trillion IDs, and the chance that any two notes collide is about 1 in 50,000 for a site of 10,000 notes (1 in 500 for 100,000). The build warns when it happens, naming both notes; give one of them another ID in its frontmatter, or raise `hashLength`. The build also warns when a short link is the address of a page, which keeps its page.
+Two notes can get the same ID, though it's unlikely: with 8 characters there are 2.8 trillion IDs, and the chance that any two notes collide is about 1 in 50,000 for a site of 10,000 notes (1 in 500 for 100,000). The build warns when it happens, naming both notes; give one of them another ID in its frontmatter, or raise `idLength`. The build also warns when a short link is the address of a page, which keeps its page.
 
 ## Notes
 
