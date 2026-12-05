@@ -5,6 +5,7 @@ export const defaultOptions: ShortPermalinksOptions = {
   prefix: "s",
   hashLength: 8,
   frontmatterKey: "shortlink",
+  optIn: false,
 };
 
 export const MIN_HASH_LENGTH = 4;
@@ -68,15 +69,39 @@ export function resolveOptions(
       'short-permalinks: frontmatterKey must be a frontmatter key, or "" to ignore IDs in frontmatter',
     );
   }
+  if (typeof options.optIn !== "boolean") {
+    throw new Error("short-permalinks: optIn must be true or false");
+  }
+  if (options.optIn && frontmatterKey === false) {
+    throw new Error(
+      'short-permalinks: optIn needs a frontmatterKey: notes opt in with it (e.g. "shortlink: true"), so it can\'t be ""',
+    );
+  }
   return { ...options, frontmatterKey, prefix: normalizePrefix(options.prefix) };
 }
 
-/** A page's ID set in frontmatter, if it is a valid one; otherwise undefined and why. */
-export function pinnedId(value: unknown): { id?: string; invalid?: string } {
+/**
+ * What a note's frontmatter value says about its short link:
+ *
+ * - `true` (an Obsidian checkbox): a short link with the generated ID;
+ * - `false`: no short link;
+ * - an ID (letters, digits, `-` and `_`; a number counts): a short link with that ID;
+ * - nothing (missing, `null`, `""`): up to `optIn`;
+ * - anything else: `invalid`, the value as JSON (the note still gets the generated ID).
+ *
+ * `"true"` and `"false"` (a text property) count as `true` and `false`.
+ */
+export function frontmatterShortlink(value: unknown): {
+  enabled?: boolean;
+  id?: string;
+  invalid?: string;
+} {
   if (value === undefined || value === null || value === "") return {};
+  if (value === true || value === "true") return { enabled: true };
+  if (value === false || value === "false") return { enabled: false };
   const id = typeof value === "number" ? String(value) : value;
   if (typeof id !== "string" || !PINNED_ID.test(id)) {
-    return { invalid: JSON.stringify(value) };
+    return { enabled: true, invalid: JSON.stringify(value) };
   }
-  return { id };
+  return { enabled: true, id };
 }

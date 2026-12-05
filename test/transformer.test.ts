@@ -69,6 +69,44 @@ describe("assignShortPermalink", () => {
     expect(ignored.data.shortPermalink).toBe(`s/${shortPermalinkId("a.md")}`);
   });
 
+  it("leaves out a note whose frontmatter says false", () => {
+    const file = note("a.md", { frontmatter: { shortlink: false }, aliases: ["old"] });
+    assignShortPermalink(file, options);
+    expect(file.data.shortPermalink).toBeUndefined();
+    expect(file.data.aliases).toEqual(["old"]);
+  });
+
+  it("with optIn, gives a short link only to notes that ask for one", () => {
+    const optIn = resolveOptions({ optIn: true });
+    const plain = note("plain.md", { frontmatter: { title: "x" } });
+    const none = note("none.md");
+    const yes = note("yes.md", { frontmatter: { shortlink: true } });
+    const pinned = note("pinned.md", { frontmatter: { shortlink: "my-talk" } });
+    const no = note("no.md", { frontmatter: { shortlink: false } });
+    for (const file of [plain, none, yes, pinned, no]) assignShortPermalink(file, optIn);
+    expect(plain.data.shortPermalink).toBeUndefined();
+    expect(plain.data.aliases).toBeUndefined();
+    expect(none.data.shortPermalink).toBeUndefined();
+    expect(no.data.shortPermalink).toBeUndefined();
+    expect(yes.data.shortPermalink).toBe(`s/${shortPermalinkId("yes.md")}`);
+    expect(pinned.data.shortPermalink).toBe("s/my-talk");
+  });
+
+  it("with optIn, an invalid ID still opts in, with the generated ID", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const file = note("bad-opt-in.md", { frontmatter: { shortlink: "with space" } });
+    assignShortPermalink(file, resolveOptions({ optIn: true }));
+    expect(file.data.shortPermalink).toBe(`s/${shortPermalinkId("bad-opt-in.md")}`);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("with optIn, reads another frontmatter key", () => {
+    const file = note("a.md", { frontmatter: { short: true, shortlink: false } });
+    assignShortPermalink(file, resolveOptions({ optIn: true, frontmatterKey: "short" }));
+    expect(file.data.shortPermalink).toBe(`s/${shortPermalinkId("a.md")}`);
+  });
+
   it("skips a file without a source path", () => {
     const file = new VFile("");
     assignShortPermalink(file, options);
