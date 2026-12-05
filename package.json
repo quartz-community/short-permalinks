@@ -1,23 +1,22 @@
 {
-  "name": "@quartz-community/plugin-template",
+  "name": "@quartz-community/short-permalinks",
   "version": "0.1.0",
-  "description": "Template repository for Quartz community plugins.",
+  "description": "Short links for Quartz pages (/s/k3x9a2bq): a stable ID for every note, redirecting to it.",
   "type": "module",
   "license": "MIT",
   "author": "Quartz Community",
-  "homepage": "https://quartz.jzhao.xyz",
+  "homepage": "https://github.com/quartz-community/short-permalinks",
   "repository": {
     "type": "git",
-    "url": "https://github.com/quartz-community/plugin-template"
+    "url": "https://github.com/quartz-community/short-permalinks"
   },
   "keywords": [
     "quartz",
     "quartz-plugin",
-    "plugin-template",
-    "remark",
-    "rehype",
-    "mdast",
-    "hast"
+    "short-links",
+    "permalinks",
+    "shortlink",
+    "redirects"
   ],
   "files": [
     "dist",
@@ -82,6 +81,7 @@
     "hast-util-to-jsx-runtime": "^2.3.6",
     "mdast-util-find-and-replace": "^3.0.2",
     "preact": "^10.28.2",
+    "preact-render-to-string": "^6.8.3",
     "prettier": "^3.6.2",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
@@ -95,30 +95,44 @@
     "vitest": "^2.1.9"
   },
   "quartz": {
-    "name": "plugin-template",
-    "displayName": "Plugin Template",
-    "category": "transformer",
+    "name": "short-permalinks",
+    "displayName": "Short Permalinks",
+    "category": [
+      "transformer",
+      "emitter",
+      "component"
+    ],
     "version": "1.0.0",
-    "quartzVersion": ">=5.0.0",
+    "quartzVersion": ">=5.1.0",
     "dependencies": [],
-    "defaultOrder": 50,
+    "defaultOrder": 70,
     "defaultEnabled": true,
-    "defaultOptions": {},
+    "defaultOptions": {
+      "prefix": "s",
+      "hashLength": 8,
+      "frontmatterKey": "shortlink"
+    },
     "optionSchema": {
-      "highlightToken": {
-        "type": "enum",
-        "values": [
-          "==",
-          "**",
-          "~~"
-        ]
+      "prefix": {
+        "type": "string"
+      },
+      "hashLength": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 32
+      },
+      "frontmatterKey": {
+        "type": "string"
+      },
+      "showUrl": {
+        "type": "boolean"
       }
     },
     "components": {
-      "ExampleComponent": {
-        "displayName": "Example Component",
-        "defaultPosition": "right",
-        "defaultPriority": 50
+      "ShortPermalink": {
+        "displayName": "Short Permalink",
+        "defaultPosition": "beforeBody",
+        "defaultPriority": 25
       }
     }
   },

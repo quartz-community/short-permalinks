@@ -1,0 +1,33 @@
+.short-permalink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  color: var(--darkgray);
+
+  .short-permalink-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--secondary);
+    }
+
+    &.copied {
+      color: var(--tertiary);
+    }
+  }
+
+  .short-permalink-url {
+    overflow-wrap: anywhere;
+  }
+}

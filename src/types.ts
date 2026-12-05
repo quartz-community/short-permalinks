@@ -1,62 +1,29 @@
 export type {
   BuildCtx,
   ChangeEvent,
-  CSSResource,
-  JSResource,
+  FullSlug,
   ProcessedContent,
   QuartzEmitterPlugin,
-  QuartzEmitterPluginInstance,
-  QuartzFilterPlugin,
-  QuartzFilterPluginInstance,
   QuartzPluginData,
   QuartzTransformerPlugin,
-  QuartzTransformerPluginInstance,
   StaticResources,
-  PageMatcher,
-  PageGenerator,
-  VirtualPage,
-  QuartzPageTypePlugin,
-  QuartzPageTypePluginInstance,
 } from "@quartz-community/types";
 
-export interface ExampleTransformerOptions {
-  /** Token used to highlight text, defaults to ==highlight== */
-  highlightToken: string;
-  /** Add a CSS class to all headings in the rendered HTML. */
-  headingClass: string;
-  /** Enable remark-gfm for tables/task lists. */
-  enableGfm: boolean;
-  /** Enable adding slug IDs to headings. */
-  addHeadingSlugs: boolean;
+export interface ShortPermalinksOptions {
+  /** Folder the short links live in: `s` gives `/s/<id>`. Default `"s"`. */
+  prefix: string;
+  /** Length of a page's ID (lowercase letters and digits). Default `8`; `4` to `32`. */
+  hashLength: number;
+  /**
+   * Frontmatter key that sets a page's ID, e.g. to keep its short link after the note moved.
+   * Default `"shortlink"`; `""` (or `false`) ignores IDs in frontmatter.
+   */
+  frontmatterKey: string | false;
 }
 
-export interface ExampleFilterOptions {
-  /** Allow pages marked draft: true to publish. */
-  allowDrafts: boolean;
-  /** Exclude pages that contain any of these frontmatter tags. */
-  excludeTags: string[];
-  /** Exclude paths that start with any of these prefixes (relative to content root). */
-  excludePathPrefixes: string[];
-}
-
-export interface ExampleEmitterOptions {
-  /** Filename to emit at the site root. */
-  manifestSlug: string;
-  /** Whether to include the frontmatter block in the manifest. */
-  includeFrontmatter: boolean;
-  /** Extra metadata to write at the top level of the manifest. */
-  metadata: Record<string, unknown>;
-  /** Optional hook to transform the emitted manifest JSON string. */
-  transformManifest?: (json: string) => string;
-  /** Add a custom class to the emitted manifest <script> tag if used in HTML. */
-  manifestScriptClass?: string;
-}
-
-export interface ExampleComponentOptions {
-  /** Text to prefix before the title */
-  prefix?: string;
-  /** Text to suffix after the title */
-  suffix?: string;
-  /** CSS class name to apply */
-  className?: string;
+declare module "vfile" {
+  interface DataMap {
+    /** The page's short link, e.g. `s/k3x9a2bq` (a slug; the redirect is an alias of the page). */
+    shortPermalink: string;
+  }
 }

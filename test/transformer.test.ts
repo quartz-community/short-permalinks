@@ -1,68 +1,128 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import remarkStringify from "remark-stringify";
-import { visit } from "unist-util-visit";
-import type { Element, ElementContent, Root } from "hast";
-import { ExampleTransformer } from "../src/transformer";
+import { VFile } from "vfile";
+import { render } from "preact-render-to-string";
+import type { VNode } from "preact";
+import type { QuartzConfig } from "@quartz-community/types";
+import { ShortPermalinks, assignShortPermalink, shortPermalinkUrl } from "../src/transformer";
+import { resolveOptions, shortPermalinkId } from "../src/id";
 import { createCtx } from "./helpers";
 
-describe("ExampleTransformer", () => {
-  it("highlights text wrapped in the token", async () => {
-    const ctx = createCtx();
-    const transformer = ExampleTransformer({ highlightToken: "==" });
-    const plugins = transformer.markdownPlugins?.(ctx) ?? [];
+const note = (relativePath: string, data: Record<string, unknown> = {}) => {
+  const file = new VFile("");
+  file.data = { relativePath, slug: relativePath.replace(/\.md$/, ""), ...data } as never;
+  return file;
+};
 
-    const file = await unified()
-      .use(remarkParse)
-      .use(plugins)
-      .use(remarkStringify)
-      .process("Hello ==Quartz==");
+describe("assignShortPermalink", () => {
+  const options = resolveOptions();
 
-    expect(String(file)).toContain("**Quartz**");
+  it("gives a note its short link and adds it to its aliases", () => {
+    const file = note("notes/page.md", { aliases: ["old-name"] });
+    assignShortPermalink(file, options);
+    const slug = `s/${shortPermalinkId("notes/page.md")}`;
+    expect(file.data.shortPermalink).toBe(slug);
+    expect(file.data.aliases).toEqual(["old-name", slug]);
+  });
+
+  it("creates the aliases when the note has none", () => {
+    const file = note("a.md");
+    assignShortPermalink(file, options);
+    expect(file.data.aliases).toEqual([file.data.shortPermalink]);
+  });
+
+  it("doesn't add the alias twice (a note parsed again)", () => {
+    const file = note("a.md");
+    assignShortPermalink(file, options);
+    assignShortPermalink(file, options);
+    expect(file.data.aliases).toHaveLength(1);
+  });
+
+  it("uses the prefix and hashLength", () => {
+    const file = note("a.md");
+    assignShortPermalink(file, resolveOptions({ prefix: "/go/", hashLength: 5 }));
+    expect(file.data.shortPermalink).toBe(`go/${shortPermalinkId("a.md", 5)}`);
+  });
+
+  it("uses an ID set in frontmatter, e.g. one kept from before the note moved", () => {
+    const file = note("moved/page.md", { frontmatter: { shortlink: "k3x9a2bq" } });
+    assignShortPermalink(file, options);
+    expect(file.data.shortPermalink).toBe("s/k3x9a2bq");
+  });
+
+  it("warns about an invalid ID in frontmatter and uses the generated one", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const file = note("bad.md", { frontmatter: { shortlink: "../escape" } });
+    assignShortPermalink(file, options);
+    expect(file.data.shortPermalink).toBe(`s/${shortPermalinkId("bad.md")}`);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('bad.md: shortlink: "../escape"'));
+    warn.mockRestore();
+  });
+
+  it("reads another frontmatter key, or none", () => {
+    const file = note("a.md", { frontmatter: { short: "mine", shortlink: "other" } });
+    assignShortPermalink(file, resolveOptions({ frontmatterKey: "short" }));
+    expect(file.data.shortPermalink).toBe("s/mine");
+    const ignored = note("a.md", { frontmatter: { shortlink: "other" } });
+    assignShortPermalink(ignored, resolveOptions({ frontmatterKey: "" }));
+    expect(ignored.data.shortPermalink).toBe(`s/${shortPermalinkId("a.md")}`);
+  });
+
+  it("skips a file without a source path", () => {
+    const file = new VFile("");
+    assignShortPermalink(file, options);
+    expect(file.data.shortPermalink).toBeUndefined();
+    expect(file.data.aliases).toBeUndefined();
   });
 });
 
-describe("ExampleTransformer heading ids", () => {
-  const heading = (tagName: string, ...children: ElementContent[]): Element => ({
-    type: "element",
-    tagName,
-    properties: {},
-    children,
+describe("ShortPermalinks transformer", () => {
+  it("assigns the short link while the markdown is processed", async () => {
+    const plugins = ShortPermalinks().markdownPlugins?.(createCtx()) ?? [];
+    const file = note("notes/page.md");
+    const processor = unified().use(remarkParse).use(plugins);
+    await processor.run(processor.parse(file), file);
+    expect(file.data.shortPermalink).toBe(`s/${shortPermalinkId("notes/page.md")}`);
   });
-  const text = (value: string): ElementContent => ({ type: "text", value });
 
-  const ids = async (addHeadingSlugs: boolean, ...headings: Element[]) => {
-    const transformer = ExampleTransformer({ addHeadingSlugs });
-    const htmlPlugins = transformer.htmlPlugins?.(createCtx()) ?? [];
-    const tree = (await unified()
-      .use(htmlPlugins)
-      .run({ type: "root", children: headings } as Root)) as Root;
-    const found: unknown[] = [];
-    visit(tree, "element", (node: Element) => {
-      if (/^h[1-6]$/.test(node.tagName)) found.push(node.properties?.id);
+  it("throws on an invalid option when the config loads", () => {
+    expect(() => ShortPermalinks({ hashLength: 100 })).toThrow(/hashLength/);
+    expect(() => ShortPermalinks({ prefix: "../out" })).toThrow(/prefix/);
+  });
+
+  it("adds <link rel=shortlink> to pages that have a short link", () => {
+    const ctx = createCtx({
+      cfg: { configuration: { baseUrl: "example.com/docs" } } as unknown as QuartzConfig,
     });
-    return found;
-  };
-
-  it("slugs headings like GitHub and rehype-slug, numbering repeats", async () => {
-    expect(
-      await ids(
-        true,
-        heading("h1", text("Hello "), heading("em", text("World"))),
-        heading("h2", text("Hello World")),
-        heading("h3", text("监听 127.0.0.1（推荐）")),
-      ),
-    ).toEqual(["hello-world", "hello-world-1", "监听-127001推荐"]);
+    const [head] = ShortPermalinks().externalResources?.(ctx)?.additionalHead ?? [];
+    expect(render(head({ slug: "notes/page", shortPermalink: "s/abcd1234" }) as VNode)).toBe(
+      '<link rel="shortlink" href="https://example.com/docs/s/abcd1234"/>',
+    );
+    expect(head({ slug: "tags/x" })).toBeNull();
   });
 
-  it("keeps an id a heading already has", async () => {
-    const own = heading("h2", text("Title"));
-    own.properties = { id: "custom" };
-    expect(await ids(true, own, heading("h2", text("Title")))).toEqual(["custom", "title"]);
+  it("adds the short link to the page's content-index entry", () => {
+    const extend = ShortPermalinks().extendContentIndex!;
+    const ctx = createCtx();
+    expect(extend({ ctx, fileData: { shortPermalink: "s/abcd1234" }, entry: {} as never })).toEqual(
+      { shortPermalink: "s/abcd1234" },
+    );
+    expect(extend({ ctx, fileData: {}, entry: {} as never })).toBeUndefined();
+  });
+});
+
+describe("shortPermalinkUrl", () => {
+  it("is absolute with a baseUrl, with or without a scheme or trailing slash", () => {
+    expect(shortPermalinkUrl("s/abcd1234", "example.com")).toBe("https://example.com/s/abcd1234");
+    expect(shortPermalinkUrl("s/abcd1234", "https://example.com/sub/")).toBe(
+      "https://example.com/sub/s/abcd1234",
+    );
   });
 
-  it("adds no ids when addHeadingSlugs is off", async () => {
-    expect(await ids(false, heading("h1", text("Title")))).toEqual([undefined]);
+  it("is relative to the page without one", () => {
+    expect(shortPermalinkUrl("s/abcd1234", undefined, "notes/sub/page")).toBe("../../s/abcd1234");
+    expect(shortPermalinkUrl("s/abcd1234", undefined, "index")).toBe("./s/abcd1234");
+    expect(shortPermalinkUrl("s/abcd1234", undefined)).toBe("/s/abcd1234");
   });
 });
