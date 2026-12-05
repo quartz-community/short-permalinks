@@ -1,125 +1,91 @@
-import type { PluggableList, Plugin } from "unified";
-import type { Root as MdastRoot } from "mdast";
-import type { Root as HastRoot, Element, ElementContent } from "hast";
+import { h } from "preact";
+import type { PluggableList } from "unified";
 import type { VFile } from "vfile";
-import remarkGfm from "remark-gfm";
-import { findAndReplace } from "mdast-util-find-and-replace";
-import { visit } from "unist-util-visit";
-import type { QuartzTransformerPlugin, BuildCtx } from "@quartz-community/types";
-import { HeadingSlugger } from "@quartz-community/utils";
-import type { ExampleTransformerOptions } from "./types";
+import type { BuildCtx, QuartzTransformerPlugin } from "@quartz-community/types";
+import { resolveRelative } from "@quartz-community/utils";
+import { pinnedId, resolveOptions, shortPermalinkId } from "./id";
+import type { FullSlug, QuartzPluginData, ShortPermalinksOptions } from "./types";
 
-const defaultOptions: ExampleTransformerOptions = {
-  highlightToken: "==",
-  headingClass: "example-plugin-heading",
-  enableGfm: true,
-  addHeadingSlugs: true,
-};
-
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-const remarkHighlightToken = (token: string): Plugin<[], MdastRoot> => {
-  const escapedToken = escapeRegExp(token);
-  const pattern = new RegExp(`${escapedToken}([^\n]+?)${escapedToken}`, "g");
-  return () => (tree: MdastRoot, _file: VFile) => {
-    findAndReplace(tree, [
-      [
-        pattern,
-        (_match: string, value: string) => ({
-          type: "strong",
-          children: [{ type: "text", value }],
-        }),
-      ],
-    ]);
-  };
-};
-
-const rehypeHeadingClass = (className: string): Plugin<[], HastRoot> => {
-  return () => (tree: HastRoot, _file: VFile) => {
-    visit(tree, "element", (node: Element) => {
-      if (!/^h[1-6]$/.test(node.tagName)) {
-        return;
-      }
-
-      const existing = node.properties?.className;
-      const classes: string[] = Array.isArray(existing)
-        ? existing.filter((value): value is string => typeof value === "string")
-        : typeof existing === "string"
-          ? [existing]
-          : [];
-      node.properties = {
-        ...node.properties,
-        className: [...classes, className],
-      };
-    });
-  };
-};
-
-/** The text of a node and its descendants (what `hast-util-to-string` gives). */
-const hastText = (node: ElementContent): string =>
-  node.type === "text"
-    ? node.value
-    : node.type === "element"
-      ? node.children.map(hastText).join("")
-      : "";
+const warned = new Set<string>();
+function warnOnce(message: string) {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.warn(`[short-permalinks] ${message}`);
+}
 
 /**
- * Gives each heading without an `id` one, slugged from its text with the shared `HeadingSlugger`
- * from @quartz-community/utils (the same ids as GitHub and `rehype-slug`).
+ * Gives `file` its short link: `file.data.shortPermalink`, and the same slug added to
+ * `file.data.aliases`, so alias-redirects writes the redirect.
  */
-const rehypeHeadingIds: Plugin<[], HastRoot> = () => (tree: HastRoot) => {
-  const slugger = new HeadingSlugger();
-  visit(tree, "element", (node: Element) => {
-    if (!/^h[1-6]$/.test(node.tagName) || node.properties?.id) {
-      return;
+export function assignShortPermalink(file: VFile, options: ShortPermalinksOptions): void {
+  const relativePath = file.data.relativePath;
+  if (typeof relativePath !== "string" || relativePath === "") return;
+
+  let id: string | undefined;
+  if (options.frontmatterKey !== false) {
+    const frontmatter = file.data.frontmatter as Record<string, unknown> | undefined;
+    const pinned = pinnedId(frontmatter?.[options.frontmatterKey]);
+    if (pinned.invalid) {
+      warnOnce(
+        `${relativePath}: ${options.frontmatterKey}: ${pinned.invalid} isn't a valid ID (letters, digits, "-" and "_"); using the generated one.`,
+      );
     }
-    node.properties = { ...node.properties, id: slugger.slug(hastText(node)) };
-  });
-};
+    id = pinned.id;
+  }
+  id ??= shortPermalinkId(relativePath, options.hashLength);
+
+  const slug = `${options.prefix}/${id}` as FullSlug;
+  file.data.shortPermalink = slug;
+  const aliases = (file.data.aliases ?? []) as FullSlug[];
+  if (!aliases.includes(slug)) file.data.aliases = [...aliases, slug];
+}
+
+/** The absolute URL of a short link, or a URL relative to `fromSlug` without a `baseUrl`. */
+export function shortPermalinkUrl(
+  shortSlug: string,
+  baseUrl: string | undefined,
+  fromSlug?: string,
+): string {
+  if (baseUrl) {
+    const base = baseUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    return `https://${base}/${shortSlug}`;
+  }
+  return fromSlug ? resolveRelative(fromSlug as FullSlug, shortSlug as FullSlug) : `/${shortSlug}`;
+}
 
 /**
- * Example transformer showing remark/rehype usage and resource injection.
+ * Short links for every note: `/s/<id>`, where the ID is a hash of the note's source path (see
+ * {@link shortPermalinkId}) or set in its frontmatter. The redirects are written by
+ * alias-redirects; the page gets `<link rel="shortlink">`, and its content-index entry a
+ * `shortPermalink` field.
  */
-export const ExampleTransformer: QuartzTransformerPlugin<Partial<ExampleTransformerOptions>> = (
-  userOptions?: Partial<ExampleTransformerOptions>,
+export const ShortPermalinks: QuartzTransformerPlugin<Partial<ShortPermalinksOptions>> = (
+  userOptions,
 ) => {
-  const options = { ...defaultOptions, ...userOptions };
+  const options = resolveOptions(userOptions);
   return {
-    name: "ExampleTransformer",
-    textTransform(_ctx: BuildCtx, src: string) {
-      return src.endsWith("\n") ? src : `${src}\n`;
-    },
+    name: "ShortPermalinks",
     markdownPlugins(): PluggableList {
-      const plugins: PluggableList = [remarkHighlightToken(options.highlightToken)];
-      if (options.enableGfm) {
-        plugins.unshift(remarkGfm);
-      }
-      return plugins;
+      return [() => (_tree: unknown, file: VFile) => assignShortPermalink(file, options)];
     },
-    htmlPlugins(): PluggableList {
-      const plugins: PluggableList = [rehypeHeadingClass(options.headingClass)];
-      if (options.addHeadingSlugs) {
-        plugins.unshift(rehypeHeadingIds);
-      }
-      return plugins;
-    },
-    externalResources() {
+    externalResources(ctx: BuildCtx) {
+      const baseUrl = ctx.cfg?.configuration?.baseUrl;
       return {
-        css: [
-          {
-            content: `.${options.headingClass} { letter-spacing: 0.02em; }`,
-            inline: true,
-          },
+        additionalHead: [
+          (fileData: QuartzPluginData) =>
+            typeof fileData.shortPermalink === "string"
+              ? h("link", {
+                  rel: "shortlink",
+                  href: shortPermalinkUrl(fileData.shortPermalink, baseUrl, fileData.slug),
+                })
+              : null,
         ],
-        js: [
-          {
-            contentType: "inline",
-            loadTime: "afterDOMReady",
-            script: "document.documentElement.dataset.exampleTransformer = 'true'",
-          },
-        ],
-        additionalHead: [],
       };
+    },
+    extendContentIndex({ fileData }) {
+      return typeof fileData.shortPermalink === "string"
+        ? { shortPermalink: fileData.shortPermalink }
+        : undefined;
     },
   };
 };

@@ -1,91 +1,107 @@
-import path from "node:path";
 import fs from "node:fs/promises";
-import type {
-  QuartzEmitterPlugin,
-  ProcessedContent,
-  BuildCtx,
-  FilePath,
-  FullSlug,
-} from "@quartz-community/types";
-import type { ExampleEmitterOptions } from "./types";
+import path from "node:path";
+import type { BuildCtx, ProcessedContent, QuartzEmitterPlugin } from "@quartz-community/types";
+import { resolveOptions } from "./id";
+import type { ShortPermalinksOptions } from "./types";
 
-const defaultOptions: ExampleEmitterOptions = {
-  manifestSlug: "plugin-manifest",
-  includeFrontmatter: true,
-  metadata: {
-    generator: "Quartz Plugin Template",
-  },
-};
+/** Short link → the source files that have it, in path order. */
+export function shortPermalinkOwners(content: ProcessedContent[]): Map<string, string[]> {
+  const owners = new Map<string, string[]>();
+  for (const [, file] of content) {
+    const slug = file.data.shortPermalink;
+    if (typeof slug !== "string") continue;
+    const source = String(file.data.relativePath ?? file.data.slug ?? "");
+    owners.set(slug, [...(owners.get(slug) ?? []), source].sort());
+  }
+  return owners;
+}
 
-const joinSegments = (...segments: string[]) =>
-  segments
-    .filter((segment) => segment.length > 0)
-    .join("/")
-    .replace(/\/+/g, "/") as FilePath;
-
-const writeFile = async (
-  outputDir: string,
-  slug: FullSlug,
-  ext: `.${string}` | "",
-  content: string,
-) => {
-  const outputPath = joinSegments(outputDir, `${slug}${ext}`) as FilePath;
-  await fs.mkdir(path.dirname(outputPath), { recursive: true });
-  await fs.writeFile(outputPath, content);
-  return outputPath;
-};
+/** Every address a page is published at: its slug and its aliases (short links included). */
+function publishedAddresses(content: ProcessedContent[]): Set<string> {
+  const addresses = new Set<string>();
+  for (const [, file] of content) {
+    if (typeof file.data.slug === "string") addresses.add(file.data.slug);
+    for (const alias of (file.data.aliases ?? []) as string[]) addresses.add(alias);
+  }
+  return addresses;
+}
 
 /**
- * Example emitter that writes a JSON manifest of content metadata.
+ * The part of short-permalinks that sees the whole site (the transformer sees one note at a
+ * time). It writes no files:
+ *
+ * - it warns when two notes have the same short link (alias-redirects then keeps one redirect),
+ *   or when a note's short link is another page's address (alias-redirects skips it);
+ * - it warns when alias-redirects isn't enabled, as nothing writes the redirects then;
+ * - while serving, it removes the redirect of a short link no published note has any more: the
+ *   note moved, was renamed or deleted, got another ID, or became a draft. alias-redirects writes
+ *   redirects but never removes one, and (up to 1.0.5) writes them for every changed note while
+ *   serving, drafts included. It runs after alias-redirects (order 70 > 50) for this.
  */
-export const ExampleEmitter: QuartzEmitterPlugin<Partial<ExampleEmitterOptions>> = (
-  userOptions?: Partial<ExampleEmitterOptions>,
+export const ShortPermalinksCheck: QuartzEmitterPlugin<Partial<ShortPermalinksOptions>> = (
+  userOptions,
 ) => {
-  const options = { ...defaultOptions, ...userOptions };
-  const emitManifest = async (ctx: BuildCtx, content: ProcessedContent[]) => {
-    const manifest = {
-      ...options.metadata,
-      generatedAt: new Date().toISOString(),
-      pages: content.map(([_tree, vfile]) => {
-        const frontmatter = (vfile.data?.frontmatter ?? {}) as {
-          title?: string;
-          tags?: string[];
-          [key: string]: unknown;
-        };
-        return {
-          slug: vfile.data?.slug ?? null,
-          title: frontmatter.title ?? null,
-          tags: frontmatter.tags ?? null,
-          filePath: vfile.data?.filePath ?? null,
-          frontmatter: options.includeFrontmatter ? frontmatter : undefined,
-        };
-      }),
-    };
+  // the same options as the transformer; checked here too, so a typo fails either way
+  resolveOptions(userOptions);
+  let previous = new Set<string>();
+  const reported = new Set<string>();
 
-    let json = `${JSON.stringify(manifest, null, 2)}\n`;
-    if (options.transformManifest) {
-      json = options.transformManifest(json);
-    }
-
-    const output = await writeFile(
-      ctx.argv.output,
-      options.manifestSlug as FullSlug,
-      ".json",
-      json,
+  function check(ctx: BuildCtx, content: ProcessedContent[]) {
+    const owners = shortPermalinkOwners(content);
+    const pages = new Set(
+      content
+        .map(([, file]) => file.data.slug)
+        .filter((slug): slug is NonNullable<typeof slug> => typeof slug === "string"),
     );
-    return [output];
-  };
+    for (const [slug, sources] of owners) {
+      let message: string | undefined;
+      if (sources.length > 1) {
+        message =
+          `/${slug} is the short link of ${sources.join(", ")}; only one redirect is kept. ` +
+          `Set another ID in the frontmatter of all but one, or raise hashLength.`;
+      } else if (pages.has(slug as never)) {
+        message = `/${slug} (the short link of ${sources[0]}) is the address of a page; the page stays and there's no short link.`;
+      }
+      if (message && !reported.has(message)) {
+        reported.add(message);
+        console.warn(`[short-permalinks] ${message}`);
+      }
+    }
+    const plugins = (ctx.cfg as { plugins?: { emitters?: { name: string }[] } } | undefined)
+      ?.plugins;
+    const names = new Set(plugins?.emitters?.map((emitter) => emitter.name));
+    if (owners.size > 0 && plugins && !names.has("AliasRedirects")) {
+      const message =
+        "@quartz-community/alias-redirects isn't enabled, so no short link redirects anywhere. Enable it in quartz.config.yaml.";
+      if (!reported.has(message)) {
+        reported.add(message);
+        console.warn(`[short-permalinks] ${message}`);
+      }
+    }
+    return owners;
+  }
 
   return {
-    name: "ExampleEmitter",
-    async emit(ctx, content, _resources) {
-      return emitManifest(ctx, content);
+    name: "ShortPermalinksCheck",
+    async emit(ctx, content) {
+      previous = new Set(check(ctx, content).keys());
+      return [];
     },
-    async *partialEmit(ctx, content, _resources, _changeEvents) {
-      const outputPaths = await emitManifest(ctx, content);
-      for (const outputPath of outputPaths) {
-        yield outputPath;
+    async partialEmit(ctx, content, _resources, changeEvents) {
+      const current = new Set(check(ctx, content).keys());
+      const addresses = publishedAddresses(content);
+      const stale = new Set(previous);
+      // changed notes the filters removed (drafts, …): their short link mustn't redirect
+      for (const event of changeEvents) {
+        const slug = event.file?.data.shortPermalink;
+        if (typeof slug === "string") stale.add(slug);
       }
+      for (const slug of stale) {
+        if (current.has(slug) || addresses.has(slug)) continue;
+        await fs.rm(path.join(ctx.argv.output, `${slug}.html`), { force: true });
+      }
+      previous = current;
+      return [];
     },
   };
 };

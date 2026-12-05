@@ -1,28 +1,15 @@
-export { ExampleTransformer } from "./transformer";
-export { ExampleFilter } from "./filter";
-export { ExampleEmitter } from "./emitter";
-export { default as ExampleComponent } from "./components/ExampleComponent";
+export { ShortPermalinks } from "./transformer";
+export { ShortPermalinksCheck } from "./emitter";
+export { shortPermalinkId } from "./id";
+export { default as ShortPermalink } from "./components/ShortPermalink";
 
-export type {
-  ExampleTransformerOptions,
-  ExampleFilterOptions,
-  ExampleEmitterOptions,
-} from "./types";
+export type { ShortPermalinksOptions } from "./types";
+export type { ShortPermalinkOptions } from "./components/ShortPermalink";
 
-export type { ExampleComponentOptions } from "./components/ExampleComponent";
-
-// Re-export shared types from @quartz-community/types
 export type {
   QuartzComponent,
   QuartzComponentProps,
   QuartzComponentConstructor,
-  StringResource,
   QuartzTransformerPlugin,
-  QuartzFilterPlugin,
   QuartzEmitterPlugin,
-  QuartzPageTypePlugin,
-  QuartzPageTypePluginInstance,
-  PageMatcher,
-  PageGenerator,
-  VirtualPage,
 } from "@quartz-community/types";

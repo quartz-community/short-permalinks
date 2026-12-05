@@ -1,2 +1,2 @@
-export { default as ExampleComponent } from "./ExampleComponent";
-export type { ExampleComponentOptions } from "./ExampleComponent";
+export { default as ShortPermalink } from "./ShortPermalink";
+export type { ShortPermalinkOptions } from "./ShortPermalink";
