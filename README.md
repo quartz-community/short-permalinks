@@ -38,8 +38,23 @@ Set `baseUrl` in your configuration so the button copies the full address (`http
 | ---------------- | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `prefix`         | `string`  | `"s"`         | Folder the short links are in: `s` gives `/s/<id>`, `go/to` gives `/go/to/<id>`.                                          |
 | `hashLength`     | `number`  | `8`           | Length of the generated IDs, from `4` to `32`. Changing it changes every generated ID, so pick it before you share links. |
-| `frontmatterKey` | `string`  | `"shortlink"` | Frontmatter key that sets a note's ID (see below). `""` ignores IDs in frontmatter.                                       |
+| `frontmatterKey` | `string`  | `"shortlink"` | Frontmatter key that turns a note's short link on or off, or sets its ID (see below). `""` ignores the frontmatter.       |
+| `optIn`          | `boolean` | `false`       | Only notes with `shortlink: true` (or an ID) in their frontmatter get a short link. Needs a `frontmatterKey`.             |
 | `showUrl`        | `boolean` | `false`       | Show the short link itself next to the copy button.                                                                       |
+
+## Which notes get one
+
+By default every note gets a short link. To leave one out, set its frontmatter key to `false`:
+
+```yaml
+---
+shortlink: false
+---
+```
+
+With `optIn: true`, it's the other way around: only notes that ask for a short link get one, with `shortlink: true` (a checkbox property in Obsidian) or with an ID of their own (see below). Any other value gives a warning and no short link, so a `shortlink` property your notes already use for something else (such as a URL) doesn't create short links. Use this when you only want to share a few notes by short link.
+
+So there are three ways to use the plugin: disabled, every note (the default), or only the notes you choose (`optIn`).
 
 ## How IDs work
 
@@ -59,7 +74,7 @@ shortlink: k3x9a2bq
 ---
 ```
 
-You can also choose an ID yourself this way (`shortlink: my-talk` gives `/s/my-talk`): letters, digits, `-` and `_`. Quote an ID made of digits only (`shortlink: "0123"`), as YAML reads it as a number otherwise.
+An ID in the frontmatter also gives the note a short link with `optIn`. You can also choose an ID yourself this way (`shortlink: my-talk` gives `/s/my-talk`): letters, digits, `-` and `_`. Quote an ID made of digits only (`shortlink: "0123"`), as YAML reads it as a number otherwise.
 
 ### Collisions
 

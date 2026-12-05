@@ -15,10 +15,18 @@ export interface ShortPermalinksOptions {
   /** Length of a page's ID (lowercase letters and digits). Default `8`; `4` to `32`. */
   hashLength: number;
   /**
-   * Frontmatter key that sets a page's ID, e.g. to keep its short link after the note moved.
-   * Default `"shortlink"`; `""` (or `false`) ignores IDs in frontmatter.
+   * Frontmatter key that turns a note's short link on (`true`) or off (`false`), or sets its ID,
+   * e.g. to keep its short link after the note moved. Default `"shortlink"`; `""` (or `false`)
+   * ignores the frontmatter.
    */
   frontmatterKey: string | false;
+  /**
+   * Only notes that ask for one get a short link: `shortlink: true` (or an ID) in their
+   * frontmatter. Default `false`: every note gets one, unless its frontmatter says
+   * `shortlink: false`. With `optIn`, any other value (not `true` or a valid ID) gives no short
+   * link. Needs a `frontmatterKey`.
+   */
+  optIn: boolean;
 }
 
 declare module "vfile" {

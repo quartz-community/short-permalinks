@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizePrefix, pinnedId, resolveOptions, shortPermalinkId } from "../src/id";
+import { frontmatterShortlink, normalizePrefix, resolveOptions, shortPermalinkId } from "../src/id";
 
 describe("shortPermalinkId", () => {
   // Shared short links break if an ID ever changes: these values must stay the same in every
@@ -60,7 +60,12 @@ describe("shortPermalinkId", () => {
 
 describe("options", () => {
   it("has defaults", () => {
-    expect(resolveOptions()).toEqual({ prefix: "s", hashLength: 8, frontmatterKey: "shortlink" });
+    expect(resolveOptions()).toEqual({
+      prefix: "s",
+      hashLength: 8,
+      frontmatterKey: "shortlink",
+      optIn: false,
+    });
   });
 
   it("normalizes the prefix and rejects one outside the site", () => {
@@ -77,28 +82,43 @@ describe("options", () => {
     expect(() => resolveOptions({ frontmatterKey: 3 as never })).toThrow(/frontmatterKey/);
   });
 
+  it("needs a frontmatterKey for optIn", () => {
+    expect(resolveOptions({ optIn: true }).optIn).toBe(true);
+    expect(() => resolveOptions({ optIn: true, frontmatterKey: "" })).toThrow(/optIn/);
+    expect(() => resolveOptions({ optIn: "yes" as never })).toThrow(/optIn/);
+  });
+
   it("rejects an invalid hashLength", () => {
     expect(() => resolveOptions({ hashLength: 2 })).toThrow(/hashLength/);
   });
 });
 
-describe("pinnedId", () => {
-  it("accepts letters, digits, - and _", () => {
-    expect(pinnedId("k3x9a2bq")).toEqual({ id: "k3x9a2bq" });
-    expect(pinnedId("My-Talk_2024")).toEqual({ id: "My-Talk_2024" });
-    expect(pinnedId(2024)).toEqual({ id: "2024" });
+describe("frontmatterShortlink", () => {
+  it("reads an ID: letters, digits, - and _", () => {
+    expect(frontmatterShortlink("k3x9a2bq")).toEqual({ enabled: true, id: "k3x9a2bq" });
+    expect(frontmatterShortlink("My-Talk_2024")).toEqual({ enabled: true, id: "My-Talk_2024" });
+    expect(frontmatterShortlink(2024)).toEqual({ enabled: true, id: "2024" });
   });
 
-  it("ignores an empty value", () => {
-    expect(pinnedId(undefined)).toEqual({});
-    expect(pinnedId(null)).toEqual({});
-    expect(pinnedId("")).toEqual({});
+  it("reads true and false, also as text", () => {
+    expect(frontmatterShortlink(true)).toEqual({ enabled: true });
+    expect(frontmatterShortlink("true")).toEqual({ enabled: true });
+    expect(frontmatterShortlink(false)).toEqual({ enabled: false });
+    expect(frontmatterShortlink("false")).toEqual({ enabled: false });
   });
 
-  it("reports anything else", () => {
-    for (const bad of ["a/b", "../x", "-x", "with space", "日本", true, ["a"]]) {
-      expect(pinnedId(bad).invalid).toBeDefined();
-      expect(pinnedId(bad).id).toBeUndefined();
+  it("leaves an empty value to the options", () => {
+    expect(frontmatterShortlink(undefined)).toEqual({});
+    expect(frontmatterShortlink(null)).toEqual({});
+    expect(frontmatterShortlink("")).toEqual({});
+  });
+
+  it("reports anything else, which still asks for a short link", () => {
+    for (const bad of ["a/b", "../x", "-x", "with space", "日本", ["a"], { a: 1 }]) {
+      const value = frontmatterShortlink(bad);
+      expect(value.invalid).toBeDefined();
+      expect(value.id).toBeUndefined();
+      expect(value.enabled).toBe(true);
     }
   });
 });

@@ -3,7 +3,7 @@ import type { PluggableList } from "unified";
 import type { VFile } from "vfile";
 import type { BuildCtx, QuartzTransformerPlugin } from "@quartz-community/types";
 import { resolveRelative } from "@quartz-community/utils";
-import { pinnedId, resolveOptions, shortPermalinkId } from "./id";
+import { frontmatterShortlink, resolveOptions, shortPermalinkId } from "./id";
 import type { FullSlug, QuartzPluginData, ShortPermalinksOptions } from "./types";
 
 const warned = new Set<string>();
@@ -22,16 +22,22 @@ export function assignShortPermalink(file: VFile, options: ShortPermalinksOption
   if (typeof relativePath !== "string" || relativePath === "") return;
 
   let id: string | undefined;
+  let enabled = !options.optIn;
   if (options.frontmatterKey !== false) {
     const frontmatter = file.data.frontmatter as Record<string, unknown> | undefined;
-    const pinned = pinnedId(frontmatter?.[options.frontmatterKey]);
-    if (pinned.invalid) {
+    const value = frontmatterShortlink(frontmatter?.[options.frontmatterKey]);
+    if (value.invalid) {
+      // with optIn, only `true` or a valid ID opts in: a key that holds something else (say a
+      // URL, on a site that used `shortlink` for its own purpose) mustn't create short links
       warnOnce(
-        `${relativePath}: ${options.frontmatterKey}: ${pinned.invalid} isn't a valid ID (letters, digits, "-" and "_"); using the generated one.`,
+        `${relativePath}: ${options.frontmatterKey}: ${value.invalid} isn't a valid ID (letters, digits, "-" and "_"); ` +
+          (options.optIn ? "no short link (use true or a valid ID)." : "using the generated one."),
       );
     }
-    id = pinned.id;
+    enabled = value.invalid && options.optIn ? false : (value.enabled ?? enabled);
+    id = value.id;
   }
+  if (!enabled) return;
   id ??= shortPermalinkId(relativePath, options.hashLength);
 
   const slug = `${options.prefix}/${id}` as FullSlug;
@@ -54,8 +60,8 @@ export function shortPermalinkUrl(
 }
 
 /**
- * Short links for every note: `/s/<id>`, where the ID is a hash of the note's source path (see
- * {@link shortPermalinkId}) or set in its frontmatter. The redirects are written by
+ * Short links for every note (or, with `optIn`, the notes that ask for one): `/s/<id>`, where the
+ * ID is a hash of the note's source path (see {@link shortPermalinkId}) or set in its frontmatter. The redirects are written by
  * alias-redirects; the page gets `<link rel="shortlink">`, and its content-index entry a
  * `shortPermalink` field.
  */
