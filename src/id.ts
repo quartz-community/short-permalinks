@@ -87,7 +87,8 @@ export function resolveOptions(
  * - `false`: no short link;
  * - an ID (letters, digits, `-` and `_`; a number counts): a short link with that ID;
  * - nothing (missing, `null`, `""`): up to `optIn`;
- * - anything else: `invalid`, the value as JSON (the note still gets the generated ID).
+ * - anything else: `invalid`, the value as JSON. Without `optIn` the note still gets the
+ *   generated ID; with `optIn` it gets no short link.
  *
  * `"true"` and `"false"` (a text property) count as `true` and `false`.
  */

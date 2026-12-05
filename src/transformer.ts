@@ -27,11 +27,14 @@ export function assignShortPermalink(file: VFile, options: ShortPermalinksOption
     const frontmatter = file.data.frontmatter as Record<string, unknown> | undefined;
     const value = frontmatterShortlink(frontmatter?.[options.frontmatterKey]);
     if (value.invalid) {
+      // with optIn, only `true` or a valid ID opts in: a key that holds something else (say a
+      // URL, on a site that used `shortlink` for its own purpose) mustn't create short links
       warnOnce(
-        `${relativePath}: ${options.frontmatterKey}: ${value.invalid} isn't a valid ID (letters, digits, "-" and "_"); using the generated one.`,
+        `${relativePath}: ${options.frontmatterKey}: ${value.invalid} isn't a valid ID (letters, digits, "-" and "_"); ` +
+          (options.optIn ? "no short link (use true or a valid ID)." : "using the generated one."),
       );
     }
-    enabled = value.enabled ?? enabled;
+    enabled = value.invalid && options.optIn ? false : (value.enabled ?? enabled);
     id = value.id;
   }
   if (!enabled) return;

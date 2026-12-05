@@ -23,7 +23,8 @@ export interface ShortPermalinksOptions {
   /**
    * Only notes that ask for one get a short link: `shortlink: true` (or an ID) in their
    * frontmatter. Default `false`: every note gets one, unless its frontmatter says
-   * `shortlink: false`. Needs a `frontmatterKey`.
+   * `shortlink: false`. With `optIn`, any other value (not `true` or a valid ID) gives no short
+   * link. Needs a `frontmatterKey`.
    */
   optIn: boolean;
 }

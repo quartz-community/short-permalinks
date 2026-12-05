@@ -92,12 +92,15 @@ describe("assignShortPermalink", () => {
     expect(pinned.data.shortPermalink).toBe("s/my-talk");
   });
 
-  it("with optIn, an invalid ID still opts in, with the generated ID", () => {
+  it("with optIn, an invalid value doesn't opt in (e.g. a key used for something else)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const file = note("bad-opt-in.md", { frontmatter: { shortlink: "with space" } });
-    assignShortPermalink(file, resolveOptions({ optIn: true }));
-    expect(file.data.shortPermalink).toBe(`s/${shortPermalinkId("bad-opt-in.md")}`);
-    expect(warn).toHaveBeenCalled();
+    for (const value of ["https://bit.ly/abc", "with space", ["a"]]) {
+      const file = note(`other-${JSON.stringify(value)}.md`, { frontmatter: { shortlink: value } });
+      assignShortPermalink(file, resolveOptions({ optIn: true }));
+      expect(file.data.shortPermalink).toBeUndefined();
+      expect(file.data.aliases).toBeUndefined();
+    }
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("no short link"));
     warn.mockRestore();
   });
 

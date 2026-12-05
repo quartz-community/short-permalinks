@@ -52,7 +52,7 @@ shortlink: false
 ---
 ```
 
-With `optIn: true`, it's the other way around: only notes that ask for a short link get one, with `shortlink: true` (a checkbox property in Obsidian) or with an ID of their own (see below). Use this when you only want to share a few notes by short link.
+With `optIn: true`, it's the other way around: only notes that ask for a short link get one, with `shortlink: true` (a checkbox property in Obsidian) or with an ID of their own (see below). Any other value gives a warning and no short link, so a `shortlink` property your notes already use for something else (such as a URL) doesn't create short links. Use this when you only want to share a few notes by short link.
 
 So there are three ways to use the plugin: disabled, every note (the default), or only the notes you choose (`optIn`).
 
