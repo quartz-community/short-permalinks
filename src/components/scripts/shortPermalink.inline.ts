@@ -25,9 +25,16 @@ async function copyShortPermalink(this: HTMLButtonElement) {
   );
 }
 
-document.addEventListener("nav", () => {
-  for (const button of document.querySelectorAll<HTMLButtonElement>(".short-permalink-copy")) {
+function setUp(root: Document | Element) {
+  for (const button of root.querySelectorAll<HTMLButtonElement>(".short-permalink-copy")) {
     button.addEventListener("click", copyShortPermalink);
     window.addCleanup(() => button.removeEventListener("click", copyShortPermalink));
   }
+}
+
+document.addEventListener("nav", () => setUp(document));
+// A popover preview (Quartz 5.6+) shows another page's button: set up only that one.
+document.addEventListener("popover", (event) => {
+  const element = (event as CustomEvent<{ element?: HTMLElement }>).detail?.element;
+  if (element) setUp(element);
 });
