@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+### Patch Changes
+
+- 08bd66e: The short link button works in popover previews (needs Quartz 5.6, which announces previews with a `popover` event).
+
 ## 1.2.0
 
 ### Minor Changes
