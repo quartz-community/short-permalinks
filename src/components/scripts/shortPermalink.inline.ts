@@ -35,6 +35,6 @@ function setUp(root: Document | Element) {
 document.addEventListener("nav", () => setUp(document));
 // A popover preview (Quartz 5.6+) shows another page's button: set up only that one.
 document.addEventListener("popover", (event) => {
-  const element = (event as CustomEvent<{ element?: HTMLElement }>).detail?.element;
+  const element = event.detail?.element;
   if (element) setUp(element);
 });
